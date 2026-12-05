@@ -1,0 +1,26 @@
+name: Build APK
+on: [push, workflow_dispatch]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Ekstrak zip
+        run: |
+          Z=$(ls *.zip 2>/dev/null | head -n1)
+          [ -z "$Z" ] && { echo "Tidak ada file .zip di root repo"; exit 1; }
+          unzip -oq "$Z" -d src
+          S=$(find src -name settings.gradle.kts | head -n1)
+          [ -z "$S" ] && { echo "settings.gradle.kts tidak ada di dalam zip"; exit 1; }
+          echo "PROJ=$(dirname "$S")" >> $GITHUB_ENV
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: 8.7 }
+      - name: Build
+        working-directory: ${{ env.PROJ }}
+        run: gradle assembleDebug --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SFBuy-apk
+          path: ${{ env.PROJ }}/app/build/outputs/apk/debug/*.apk
